@@ -175,10 +175,12 @@ def _compile_xpu_pipeline(
     """
 
     # The XeGPU pipeline accepts parameters of a single layer.
-    # Multi-layer kernels fall back to the pipeline's inferred parameters.
+    # Missing or multi-layer parameters fall back to the pipeline's inferred parameters.
     # TODO: Pass parameters to multi-layer kernels when supported by Lighthouse.
-    layer_params = parameters[0]
-    if len(parameters) > 1:
+    layer_params = None
+    if parameters:
+        layer_params = parameters[0]
+    if parameters and len(parameters) > 1:
         _get_logger().warning(
             "  MLIR XPU - multi-layer parameters are not supported, "
             "using inferred parameters instead"
@@ -233,16 +235,21 @@ def xpu_pipeline(
 ) -> ir.Module:
     """Lower MLIR for an XPU target."""
     logger = _get_logger()
-    if not pipeline or not pipeline_parameters:
-        logger.debug("XPU lowering requires both pipeline and pipeline_parameters.")
-        raise ValueError("XPU lowering requires pipeline and pipeline_parameters.")
+    if not pipeline:
+        logger.debug("XPU lowering requires a pipeline.")
+        raise ValueError("XPU lowering requires a pipeline.")
 
-    # Prepend parameters file with local parameter database directory.
-    pipeline_parameters = str(
-        Path(_xpu_matmul_params_dir()).joinpath(pipeline_parameters)
-    )
-    logger.info(f"  MLIR XPU - loading schedule parameters from: {pipeline_parameters}")
-    schedule_parameters = ScheduleParameters.from_json(pipeline_parameters)
+    if pipeline_parameters is None:
+        schedule_parameters = None
+    else:
+        # Prepend parameters file with local parameter database directory.
+        pipeline_parameters = str(
+            Path(_xpu_matmul_params_dir()).joinpath(pipeline_parameters)
+        )
+        logger.info(
+            f"  MLIR XPU - loading schedule parameters from: {pipeline_parameters}"
+        )
+        schedule_parameters = ScheduleParameters.from_json(pipeline_parameters)
     # Clone module to avoid mutating the original in case of failure.
     payload = _clone_module(module)
     return _compile_xpu_pipeline(
