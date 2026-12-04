@@ -8,7 +8,6 @@ class Model(nn.Module):
     """
 
     mlir_pipeline = "default"
-    pipeline_parameters = "kb_params_level1-7.json"
 
     def __init__(self):
         super(Model, self).__init__()
